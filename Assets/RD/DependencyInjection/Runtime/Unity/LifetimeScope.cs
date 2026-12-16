@@ -29,6 +29,11 @@ namespace RD.DependencyInjection
 			}
 		}
 
+		internal Container BuiltContainer => _container;
+		internal bool IsClosed => _closed;
+		internal bool AutoBuild => _autoBuild;
+		internal LifetimeScope SerializedParent => _parent;
+
 		protected virtual void Configure(ContainerBuilder builder)
 		{
 		}
@@ -108,6 +113,7 @@ namespace RD.DependencyInjection
 					ConfigureScope(builder);
 					_container = builder.Build(name);
 				}
+				_container.SetDiagnosticsOwner(this);
 				_report = Report;
 			}
 			finally

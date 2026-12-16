@@ -143,8 +143,11 @@ Application orchestration can use Unity Awaitable for asynchronous startup and c
 
 Original factory and constructor exceptions propagate with a resolution trace in
 `exception.Data[Container.DependencyPathDataKey]`. Method injection failures report the scope, method and possible
-partial invocation. **Window → RD → Dependency Injection** takes an Editor snapshot of active main-thread scopes,
-registrations, dependency edges and cached entries. The window holds text and tracks containers weakly.
+partial invocation. **Window → RD → Dependency Injection** shows active main-thread scopes as a tree. For the selected
+scope it lists registrations with lifetime, key and flags, whether each instance is cached, and every dependency with
+the scope that provides it; click a dependency to jump to its provider. Search and lifetime filters narrow the list,
+and Auto refreshes it in Play Mode when the graph changes. The LifetimeScope inspector shows the build state and opens
+its scope in the window. Snapshots hold type names and Unity object references only, and containers are tracked weakly.
 
 Core instances use the bundled `OwnerThreadGuard`. Unity operations separately require the Unity main thread.
 A resolved thread-safe service can run on a background thread within its own lifetime. Keep containers and

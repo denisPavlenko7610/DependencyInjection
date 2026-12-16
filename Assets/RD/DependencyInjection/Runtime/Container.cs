@@ -31,6 +31,9 @@ namespace RD.DependencyInjection
 		}
 
 		partial void RegisterDiagnostics();
+		partial void AttachDiagnosticsOwner(Object owner);
+
+		internal void SetDiagnosticsOwner(Object owner) => AttachDiagnosticsOwner(owner);
 
 		private Container(Container parent, string name)
 		{

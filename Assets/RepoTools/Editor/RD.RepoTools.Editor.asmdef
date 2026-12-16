@@ -1,7 +1,10 @@
 {
     "name": "RD.RepoTools.Editor",
     "rootNamespace": "RD.RepoTools",
-    "references": [],
+    "references": [
+        "RD.DependencyInjection",
+        "RD.DependencyInjection.Editor"
+    ],
     "includePlatforms": [
         "Editor"
     ],
