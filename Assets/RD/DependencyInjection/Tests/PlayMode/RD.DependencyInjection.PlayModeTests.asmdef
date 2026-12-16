@@ -1,6 +1,20 @@
 {
-    "name": "RD.DependencyInjection.PlayModeTests",
-    "rootNamespace": "RD.DependencyInjection.Tests",
-    "references": ["RD.DependencyInjection"],
-    "optionalUnityReferences": ["TestAssemblies"]
+  "name": "RD.DependencyInjection.PlayModeTests",
+  "rootNamespace": "RD.DependencyInjection.Tests",
+  "references": [
+    "RD.DependencyInjection"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "defineConstraints": [
+    "RD_DI_TEST_FRAMEWORK"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.unity.test-framework",
+      "expression": "1.1.0",
+      "define": "RD_DI_TEST_FRAMEWORK"
+    }
+  ]
 }

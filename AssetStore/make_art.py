@@ -45,4 +45,4 @@ def make(name, title, sub, glyph, c1, c2, out):
         im.resize((W, H), Image.LANCZOS).save(f"{out}/{name}_{kind}.png")
 import os
 out="C:/_DiskE/Projects/Unity/RD.DependencyInjection/AssetStore/Media"
-make("RD.DependencyInjection","RD DI","Scoped dependency injection for Unity",glyph_di,(14,96,110),(30,60,150),out)
+make("RD.DependencyInjection","RD DI","Scoped dependency injection for Unity",glyph_di,(222,98,52),(104,34,104),out)
