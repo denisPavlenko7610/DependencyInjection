@@ -1,0 +1,11 @@
+<linker>
+  <assembly fullname="RD.DependencyInjection.Demo">
+    <type fullname="RD.DependencyInjection.Demo.DemoClock" preserve="all" />
+    <type fullname="RD.DependencyInjection.Demo.DemoPlayerSize" preserve="all" />
+    <type fullname="RD.DependencyInjection.Demo.BaseSpeed" preserve="all" />
+    <type fullname="RD.DependencyInjection.Demo.BonusSpeed" preserve="all" />
+    <type fullname="RD.DependencyInjection.Demo.PlayerMotion" preserve="all" />
+    <type fullname="RD.DependencyInjection.Demo.DemoSceneLoop" preserve="all" />
+    <type fullname="RD.DependencyInjection.Demo.DemoPlayerView" preserve="all" />
+  </assembly>
+</linker>

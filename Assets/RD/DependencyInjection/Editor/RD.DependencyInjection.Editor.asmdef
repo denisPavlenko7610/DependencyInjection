@@ -1,0 +1,6 @@
+{
+    "name": "RD.DependencyInjection.Editor",
+    "rootNamespace": "RD.DependencyInjection.Editor",
+    "references": ["RD.DependencyInjection"],
+    "includePlatforms": ["Editor"]
+}

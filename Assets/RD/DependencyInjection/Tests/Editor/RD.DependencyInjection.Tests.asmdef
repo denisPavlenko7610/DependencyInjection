@@ -1,0 +1,13 @@
+{
+  "name": "RD.DependencyInjection.Tests",
+  "rootNamespace": "RD.DependencyInjection.Tests",
+  "references": [
+    "RD.DependencyInjection"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

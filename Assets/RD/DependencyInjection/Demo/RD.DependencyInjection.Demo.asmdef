@@ -1,0 +1,7 @@
+{
+    "name": "RD.DependencyInjection.Demo",
+    "rootNamespace": "RD.DependencyInjection.Demo",
+    "references": [
+        "RD.DependencyInjection"
+    ]
+}
