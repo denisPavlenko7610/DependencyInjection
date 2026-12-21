@@ -1,0 +1,8 @@
+{
+    "name": "RD.RepoTools.Runtime",
+    "rootNamespace": "RD.RepoTools",
+    "references": [
+        "RD.DependencyInjection.Demo"
+    ],
+    "autoReferenced": false
+}

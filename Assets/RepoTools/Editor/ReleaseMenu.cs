@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -198,7 +199,17 @@ namespace RD.RepoTools
 			Directory.CreateDirectory(folder);
 			var path = Path.Combine(folder, ReadField("outputPrefix") + "-" + ReadField("version") + ".unitypackage");
 
-			AssetDatabase.ExportPackage(ReadField("assetRoot"), path, ExportPackageOptions.Recurse);
+			// The asset folder is shared with other projects through a link, so IDE files generated there are skipped.
+			var assets = new List<string>();
+			foreach (var guid in AssetDatabase.FindAssets(string.Empty, new[] { ReadField("assetRoot") }))
+			{
+				var asset = AssetDatabase.GUIDToAssetPath(guid);
+				if (!AssetDatabase.IsValidFolder(asset) && !IsGenerated(asset) && !assets.Contains(asset))
+				{
+					assets.Add(asset);
+				}
+			}
+			AssetDatabase.ExportPackage(assets.ToArray(), path, ExportPackageOptions.Default);
 
 			if (File.Exists(path))
 			{
@@ -209,6 +220,13 @@ namespace RD.RepoTools
 			{
 				Debug.LogError("Export finished but the package was not created: " + path);
 			}
+		}
+
+		private static bool IsGenerated(string asset)
+		{
+			return asset.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) ||
+				asset.EndsWith(".sln", StringComparison.OrdinalIgnoreCase) ||
+				asset.EndsWith(".DotSettings", StringComparison.OrdinalIgnoreCase);
 		}
 
 		private static void DetachUpdate()

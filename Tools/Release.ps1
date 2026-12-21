@@ -108,6 +108,7 @@ function Test-Package([string] $expected) {
             continue
         }
         if (-not (Test-Path -LiteralPath ($item.FullName + '.meta'))) { $errors.Add("Missing meta: $rel") }
+        if ($item.Name -like '*.gen.csproj') { $warnings.Add("IDE project file, skipped by the export: $rel"); continue }
         if ($product.forbiddenExtensions -contains $item.Extension.ToLowerInvariant()) { $errors.Add("Forbidden file type: $rel") }
         if ($product.forbiddenNames -contains $item.Name) { $errors.Add("Forbidden file: $rel") }
         if ($rel.Length -gt $product.maxAssetPathLength) { $errors.Add("Path longer than $($product.maxAssetPathLength): $rel") }

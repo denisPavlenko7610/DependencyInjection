@@ -7,7 +7,9 @@ Game services can use ordinary constructors and remain independent of the contai
 
 Import the package into Unity 6000.0 or newer. Everything lands in `Assets/RD/DependencyInjection`; the small helper
 assembly `RD.DependencyInjection.Internal` is bundled in `DependencyInjection/Foundation`. The `Editor` folder adds the
-scope inspector. `Demo` and `Tests` are optional and can be deleted. Release notes: [CHANGELOG](CHANGELOG.md).
+scope inspector and the **Window → RD → DI Portal** welcome window, which opens once on the first start (tick
+**Don't show this again** to keep it closed). `Demo` and `Tests` are optional and can be deleted. Release notes:
+[CHANGELOG](CHANGELOG.md).
 
 ## Quick start
 
@@ -182,7 +184,8 @@ See the VContainer guides for [lifetime](https://vcontainer.hadashikick.jp/scopi
 
 ## Examples
 
-Open `Demo/DependencyInjectionExample.unity` and enter Play. A scene entry point periodically closes and recreates
-a player scope and its prefab. The Editor window shows the resulting graph. `Demo/ProfileScopeExample.cs`
-illustrates pure C# scope isolation and subscription cleanup. Link the module's `Demo` folder to use either example.
+Open `Demo/DependencyInjectionExample.unity` and enter Play, or use **Window → RD → DI Portal → Open the showcase**.
+The showcase explains the package in six pages, including a live scope tree, real diagnostics and a live benchmark;
+see [Demo/README](Demo/README.md). `Demo/ProfileScopeExample.cs` illustrates pure C# scope isolation and subscription
+cleanup.
 Tests live under `Tests/Editor`, `Tests/PlayMode` and `Demo/Tests/Editor` and require Unity Test Framework.

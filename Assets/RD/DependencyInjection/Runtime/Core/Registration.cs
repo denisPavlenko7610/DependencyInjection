@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace RD.DependencyInjection
 {
@@ -16,7 +17,12 @@ namespace RD.DependencyInjection
 
 		public bool Equals(ServiceKey other) => Type == other.Type && Equals(Key, other.Key);
 		public override bool Equals(object value) => value is ServiceKey other && Equals(other);
-		public override int GetHashCode() => HashCode.Combine(Type, Key);
+		// Runtime Type objects are unique, so an identity hash is exact and far cheaper than Type.GetHashCode on Mono.
+		public override int GetHashCode()
+		{
+			int hash = RuntimeHelpers.GetHashCode(Type);
+			return Key == null ? hash : hash * 31 ^ Key.GetHashCode();
+		}
 		public override string ToString() => Key == null ? Type.ToString() : $"{Type} (key: {Key})";
 	}
 

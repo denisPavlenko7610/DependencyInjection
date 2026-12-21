@@ -1,5 +1,19 @@
 # Release tools
 
+## Link into a Unity project
+
+Close the target Unity Editor, then run this script from the package checkout. It links the shared `Runtime`,
+`Foundation` and `Editor` sources into `Assets/RD/DependencyInjection`, preserves their Unity metadata, and ignores
+linked source contents in the consumer repository:
+
+```powershell
+.\Tools\Link-DependencyInjection.ps1 -Project 'C:\path\to\UnityProject'
+```
+
+The command is idempotent and refuses to replace existing non-junction content or links to another source.
+
+## Release
+
 Version source: `Tools/product.json`. A bump keeps `AssetStore/Listing.md` and the package `CHANGELOG.md` in sync.
 
 ```powershell

@@ -14,6 +14,7 @@ namespace RD.DependencyInjection
 		private readonly OwnerThreadGuard _thread = new();
 		private readonly Dictionary<ServiceKey, List<Registration>> _services = new();
 		private readonly Dictionary<Registration, object> _instances = new();
+		private readonly Dictionary<ServiceKey, Binding> _bindings = new();
 		private readonly List<Container> _children = new();
 		private readonly CompositeDisposable _owned = new();
 		private Container _parent;
@@ -217,34 +218,70 @@ namespace RD.DependencyInjection
 				singleton |= requester.Singleton;
 			}
 
-			(Container owner, List<Registration> registrations) = Find(service);
+			if (!_bindings.TryGetValue(service, out Binding binding))
+			{
+				binding = Bind(service);
+				if (binding == null)
+				{
+					found = false;
+					return optional ? null : throw Failure($"Missing registration: '{service}'.");
+				}
+				_bindings.Add(service, binding);
+			}
 			found = true;
+
+			if (binding.Element != null)
+			{
+				(Container Owner, Registration Registration)[] members = binding.Members;
+				Array result = Array.CreateInstance(binding.Element, members.Length);
+				for (int index = 0; index < members.Length; index++)
+				{
+					result.SetValue(Get(members[index], singleton), index);
+				}
+				return result;
+			}
+
+			Registration registration = binding.Registration;
+			object instance = binding.Instance;
+			if (instance != null && !(singleton && registration.Lifetime == Lifetime.Scoped))
+			{
+				if (instance is Object)
+				{
+					EnsureResultAlive(instance, registration);
+				}
+				return instance;
+			}
+			instance = Get((binding.Owner, registration), singleton);
+			if (registration.Lifetime != Lifetime.Transient)
+			{
+				binding.Instance = instance;
+			}
+			return instance;
+		}
+
+		/// <summary>Resolves the lookup part of a request once; registrations never change after a scope is built.</summary>
+		private Binding Bind(ServiceKey service)
+		{
+			(Container owner, List<Registration> registrations) = Find(service);
 			if (registrations != null && !service.Type.ContainsGenericParameters)
 			{
 				if (IsAmbiguous(service, owner, registrations))
 				{
 					throw Failure($"Ambiguous registration for '{service}'. Resolve a collection.");
 				}
-				return Get((owner, registrations[0].Close(service.Type)), singleton);
+				return new Binding { Owner = owner, Registration = registrations[0].Close(service.Type) };
 			}
 			Type element = CollectionElement(service.Type);
-			if (element != null)
+			if (element == null)
 			{
-				List<object> items = new List<object>();
-				foreach ((Container Owner, Registration Registration) binding in Collect(new ServiceKey(element, service.Key)))
-				{
-					items.Add(Get(binding, singleton));
-				}
-				Array result = Array.CreateInstance(element, items.Count);
-				for (int index = 0; index < items.Count; index++)
-				{
-					result.SetValue(items[index], index);
-				}
-				return result;
+				return null;
 			}
-
-			found = false;
-			return optional ? null : throw Failure($"Missing registration: '{service}'.");
+			List<(Container Owner, Registration Registration)> members = new List<(Container Owner, Registration Registration)>();
+			foreach ((Container Owner, Registration Registration) member in Collect(new ServiceKey(element, service.Key)))
+			{
+				members.Add(member);
+			}
+			return new Binding { Element = element, Members = members.ToArray() };
 		}
 
 		private object Get((Container Owner, Registration Registration) binding, bool singleton)
@@ -256,7 +293,10 @@ namespace RD.DependencyInjection
 			if (registration.Lifetime != Lifetime.Transient
 				&& owner._instances.TryGetValue(registration, out object value))
 			{
-				EnsureResultAlive(value, registration);
+				if (value is Object)
+				{
+					EnsureResultAlive(value, registration);
+				}
 				return value;
 			}
 
@@ -299,8 +339,11 @@ namespace RD.DependencyInjection
 						);
 					}
 				}
+				else
+				{
+					EnsureResultAlive(value, registration);
+				}
 
-				EnsureResultAlive(value, registration);
 				if (registration.Lifetime != Lifetime.Transient)
 				{
 					owner._instances.Add(registration, value);
@@ -616,6 +659,7 @@ namespace RD.DependencyInjection
 			finally
 			{
 				_instances.Clear();
+				_bindings.Clear();
 				_services.Clear();
 				_generatedInjection.Clear();
 				_entryPoints.Clear();
@@ -690,6 +734,15 @@ namespace RD.DependencyInjection
 			internal int Operations;
 			internal int Disposals;
 			internal bool IsBusy => Operations != 0 || Frames.Count != 0;
+		}
+
+		private sealed class Binding
+		{
+			internal Container Owner;
+			internal Registration Registration;
+			internal object Instance;
+			internal Type Element;
+			internal (Container Owner, Registration Registration)[] Members;
 		}
 
 		private sealed class Ownership
