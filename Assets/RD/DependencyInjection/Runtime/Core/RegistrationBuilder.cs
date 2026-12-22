@@ -14,6 +14,7 @@ namespace RD.DependencyInjection
 		private object _instance;
 		private object _key;
 		private ServiceKey[] _generatedDependencies;
+		private List<SuppliedParameter> _parameters;
 		private bool _explicitServices;
 		private bool _override;
 		private bool _collection;
@@ -63,7 +64,8 @@ namespace RD.DependencyInjection
 			{
 				if (contract == typeof(IDisposable) || contract == typeof(IAsyncDisposable) ||
 				    contract == typeof(IInitializable) || contract == typeof(IStartable) || contract == typeof(ITickable) ||
-					contract == typeof(IFixedTickable) || contract == typeof(ILateTickable))
+					contract == typeof(IFixedTickable) || contract == typeof(ILateTickable) ||
+					contract == typeof(IAsyncStartable) || contract == typeof(IObjectResolver))
 				{
 					continue;
 				}
@@ -79,6 +81,28 @@ namespace RD.DependencyInjection
 			{
 				throw new InvalidOperationException($"'{_implementation}' implements no eligible service interfaces.");
 			}
+			return this;
+		}
+
+		/// <summary>Passes a value to the constructor parameter declared as <typeparamref name="T"/>.</summary>
+		public RegistrationBuilder WithParameter<T>(T value) => AddParameter(null, typeof(T), value);
+
+		/// <summary>Passes a value to the constructor parameter with this name.</summary>
+		public RegistrationBuilder WithParameter(string name, object value) =>
+			AddParameter(name ?? throw new ArgumentNullException(nameof(name)), null, value);
+
+		private RegistrationBuilder AddParameter(string name, Type type, object value)
+		{
+			_builder.EnsureMutable();
+			if (value == null)
+			{
+				throw new ArgumentNullException(nameof(value));
+			}
+			if (_factory != null || _instance != null)
+			{
+				throw new InvalidOperationException("WithParameter applies to constructor registrations only.");
+			}
+			(_parameters ??= new()).Add(new SuppliedParameter(name, type, value));
 			return this;
 		}
 
@@ -129,13 +153,15 @@ namespace RD.DependencyInjection
 		}
 
 		internal Registration Freeze() => new(_implementation, _lifetime, _services.ToArray(), _key,
-			_override, _collection, _eager, _entryPoint, _unity, _factory, _instance, _generatedDependencies);
+			_override, _collection, _eager, _entryPoint, _unity, _factory, _instance, _generatedDependencies,
+			_parameters?.ToArray());
 
 		internal void Release()
 		{
 			_factory = null;
 			_instance = null;
 			_key = null;
+			_parameters = null;
 		}
 
 		private void ValidateService(Type service)
@@ -145,6 +171,11 @@ namespace RD.DependencyInjection
 			    !Registration.IsAssignable(service, _implementation))
 			{
 				throw new ArgumentException($"'{_implementation}' cannot be exposed as '{service}'.", nameof(service));
+			}
+			if (service == typeof(IObjectResolver))
+			{
+				throw new ArgumentException("IObjectResolver is provided by every scope and cannot be registered.",
+					nameof(service));
 			}
 		}
 	}

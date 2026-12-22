@@ -1,5 +1,4 @@
 using System;
-using RD.DependencyInjection.Internal;
 using UnityEngine;
 
 namespace RD.DependencyInjection
@@ -10,8 +9,14 @@ namespace RD.DependencyInjection
 	{
 		private const int ExecutionOrder = -1000;
 		private const string ChildScopeName = "Lifetime Scope";
-		[SerializeField] private bool _autoBuild = true;
-		[SerializeField] private LifetimeScope _parent;
+		[SerializeField, Tooltip("Build this scope in Awake.")]
+		private bool _autoBuild = true;
+		[SerializeField, Tooltip("Parent scope in the same scene.")]
+		private LifetimeScope _parent;
+		[SerializeField, ParentType, Tooltip("Parent scope found by type among loaded scenes, for scopes in another scene. Used when Parent is empty.")]
+		private string _parentType;
+		[SerializeField, Tooltip("After Build, call [Inject] methods on every MonoBehaviour under this scope, stopping at nested scopes.")]
+		private bool _injectHierarchy = true;
 		private Container _container;
 		private bool _building;
 		private bool _started;
@@ -33,6 +38,7 @@ namespace RD.DependencyInjection
 		internal bool IsClosed => _closed;
 		internal bool AutoBuild => _autoBuild;
 		internal LifetimeScope SerializedParent => _parent;
+		internal string SerializedParentType => _parentType;
 
 		protected virtual void Configure(ContainerBuilder builder)
 		{
@@ -88,10 +94,16 @@ namespace RD.DependencyInjection
 				return Container;
 			}
 
-			parent = parent ?? _parent;
+			// Created before any parent lookup, so Parent Type can name the project scope.
+			LifetimeScope project = ReferenceEquals(parent, null) ? ProjectScope.For(this) : null;
+			parent = parent ?? (_parent != null || string.IsNullOrWhiteSpace(_parentType) ? _parent : FindParentByType());
 			if (!ReferenceEquals(parent, null) && parent == null)
 			{
 				throw new ObjectDisposedException(nameof(parent));
+			}
+			if (ReferenceEquals(parent, null))
+			{
+				parent = project;
 			}
 			_building = true;
 			try
@@ -99,21 +111,27 @@ namespace RD.DependencyInjection
 				void ConfigureScope(ContainerBuilder builder)
 				{
 					builder.HierarchyRoot = transform;
+					if (_injectHierarchy)
+					{
+						builder.Composed = scope => scope.InjectScopeHierarchy(transform);
+					}
 					Configure(builder);
 					configure?.Invoke(builder);
 				}
 
+				Container built;
 				if (parent != null)
 				{
-					_container = (parent._container == null ? parent.Build() : parent.Container).CreateScope(ConfigureScope, name);
+					built = (parent._container == null ? parent.Build() : parent.Container).CreateScope(ConfigureScope, name);
 				}
 				else
 				{
 					ContainerBuilder builder = new ContainerBuilder();
 					ConfigureScope(builder);
-					_container = builder.Build(name);
+					built = builder.Build(name);
 				}
-				_container.SetDiagnosticsOwner(this);
+				built.SetDiagnosticsOwner(this);
+				_container = built;
 				_report = Report;
 			}
 			finally
@@ -191,8 +209,44 @@ namespace RD.DependencyInjection
 			}
 		}
 
+		private LifetimeScope FindParentByType()
+		{
+			if (string.IsNullOrWhiteSpace(_parentType))
+			{
+				return null;
+			}
+			Type type = Type.GetType(_parentType);
+			if (type == null || !typeof(LifetimeScope).IsAssignableFrom(type))
+			{
+				throw new InvalidOperationException($"Parent type '{_parentType}' of '{name}' is not a LifetimeScope type.");
+			}
+
+			LifetimeScope found = null;
+			foreach (LifetimeScope candidate in FindObjectsByType<LifetimeScope>(FindObjectsInactive.Exclude,
+				FindObjectsSortMode.None))
+			{
+				if (candidate == this || candidate._closed || !type.IsInstanceOfType(candidate))
+				{
+					continue;
+				}
+				if (found != null)
+				{
+					throw new InvalidOperationException(
+						$"Parent type '{type.Name}' of '{name}' matches '{found.name}' and '{candidate.name}'. Use a unique type or set Parent.");
+				}
+				found = candidate;
+			}
+			return found ? found : throw new InvalidOperationException(
+				$"Parent '{type.Name}' of '{name}' is not loaded. Load its scene first, or turn off Auto Build and call Build(parent).");
+		}
+
 		private void Dispatch(Lifecycle phase) => _container?.RunEntryPoints(phase, _report);
 
-		private void Report(Exception exception) => UnityLogger.LogException(exception, this);
+		private void Report(Exception exception) => Debug.LogException(exception, this);
+	}
+
+	/// <summary>Marks the serialized parent type name of a LifetimeScope for its Editor dropdown.</summary>
+	internal sealed class ParentTypeAttribute : PropertyAttribute
+	{
 	}
 }

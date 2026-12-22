@@ -41,13 +41,16 @@ namespace RD.DependencyInjection
 		internal readonly object Borrowed;
 		internal readonly ConstructorPlan Constructor;
 		internal readonly ServiceKey[] GeneratedDependencies;
-		internal ServiceKey[] Dependencies => GeneratedDependencies ?? Constructor?.Parameters;
+		internal ServiceKey[] Dependencies => GeneratedDependencies ?? Constructor?.Dependencies;
+		private readonly SuppliedParameter[] _supplied;
 		internal readonly Dictionary<Type, Registration> Closed;
 
 		internal Registration(Type implementation, Lifetime lifetime, Type[] services, object key,
 			bool replace, bool collection, bool eager, bool entryPoint, bool unity,
-			Func<Container, IObjectResolver, object> factory, object borrowed, ServiceKey[] generatedDependencies = null)
+			Func<Container, IObjectResolver, object> factory, object borrowed, ServiceKey[] generatedDependencies = null,
+			SuppliedParameter[] supplied = null)
 		{
+			_supplied = supplied;
 			Implementation = implementation;
 			Lifetime = lifetime;
 			Services = services;
@@ -66,7 +69,7 @@ namespace RD.DependencyInjection
 			}
 			else if (factory == null && borrowed == null)
 			{
-				Constructor = new ConstructorPlan(implementation);
+				Constructor = new ConstructorPlan(implementation, supplied);
 			}
 		}
 
@@ -84,7 +87,7 @@ namespace RD.DependencyInjection
 				if (!Closed.TryGetValue(implementation, out Registration registration))
 				{
 					registration = new Registration(implementation, Lifetime, Array.Empty<Type>(), Key,
-						false, false, false, false, false, null, null);
+						false, false, false, false, false, null, null, null, _supplied);
 					Closed.Add(implementation, registration);
 				}
 				return registration;

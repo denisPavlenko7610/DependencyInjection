@@ -8,10 +8,9 @@ $project = (Resolve-Path -LiteralPath $Project).Path
 $assets = Join-Path $project 'Assets'
 $rdFolder = Join-Path $assets 'RD'
 $packageFolder = Join-Path $rdFolder 'DependencyInjection'
-$folders = 'Runtime', 'Foundation', 'Editor'
+$folders = 'Runtime', 'Editor'
 $ignoreLines = @(
     '/Assets/RD/DependencyInjection/Runtime/',
-    '/Assets/RD/DependencyInjection/Foundation/',
     '/Assets/RD/DependencyInjection/Editor/'
 )
 

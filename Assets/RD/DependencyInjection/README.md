@@ -5,8 +5,7 @@ Game services can use ordinary constructors and remain independent of the contai
 
 ## Install
 
-Import the package into Unity 6000.0 or newer. Everything lands in `Assets/RD/DependencyInjection`; the small helper
-assembly `RD.DependencyInjection.Internal` is bundled in `DependencyInjection/Foundation`. The `Editor` folder adds the
+Import the package into Unity 6000.0 or newer. Everything lands in `Assets/RD/DependencyInjection`. The `Editor` folder adds the
 scope inspector and the **Window → RD → DI Portal** welcome window, which opens once on the first start (tick
 **Don't show this again** to keep it closed). `Demo` and `Tests` are optional and can be deleted. Release notes:
 [CHANGELOG](CHANGELOG.md).
@@ -48,6 +47,8 @@ Use [Unity integration](#unity-integration) when a scene or prefab owns the scop
 | `RegisterFactory<TArgument, TResult>(create, lifetime)`                                        | Register a scope-bound `Func<TArgument, TResult>` whose products are caller-owned                                                         |
 | `Override()`                                                                                   | Deliberately shadow ancestor registrations for the exposed service keys                                                                   |
 | `IntoCollection()`                                                                             | Contribute to a group. All duplicate registrations in the same scope must opt in                                                          |
+| `WithParameter(value)`, `WithParameter(name, value)`                                           | Pass a value to a constructor parameter, matched by exact type or by name. An unmatched value fails Build                                   |
+| `RegisterBuildCallback(resolver => …)`                                                         | Run after NonLazy services and hierarchy injection, before `Initialize`. Child scopes cannot be created inside it                           |
 | `Keyed(key)`                                                                                   | Assign a stable key to all aliases in the registration. Use keys with stable equality and hash codes                                      |
 | `NonLazy()`                                                                                    | Create and cache the local closed Singleton or Scoped registration during Build exactly once                                              |
 | `Build(name)`, `CreateScope(configure, name)`                                                  | Freeze declarations. Each builder accepts a single Build attempt                                                                          |
@@ -55,6 +56,10 @@ Use [Unity integration](#unity-integration) when a scene or prefab owns the scop
 | `TryResolve<T>(out value, key)`, `TryResolve(type, out value, key)`                            | Return false for an absent registration. Graph failures and user exceptions propagate                                                     |
 | `IsRegistered<T>(key)`, `IsRegistered(type, key)`                                              | Check visible declarations and synthetic collections. An open declaration can be visible even when a closed type violates its constraints |
 | `Name`, `IsDisposed`, `Dispose()`                                                              | Inspect scope state or synchronously close its branch                                                                                     |
+
+Every scope provides itself as `IObjectResolver` without a registration. A Singleton receives a resolver for its
+declaring scope that keeps rejecting Scoped dependencies, and a Scoped service receives the requesting scope. Through the resolver, a spawner or factory can call `Instantiate`,
+`Inject`, `InjectGameObject` and `CreateScope`. `IObjectResolver` cannot be registered.
 
 Use `.As<IService>().AsSelf()` to expose both an interface and implementation. Duplicate single registrations in the
 same scope fail, even if marked `Override()`. A child must opt into replacement or collection contribution when an
@@ -99,11 +104,24 @@ responsibility.
 
 ## Unity integration
 
-Subclass `LifetimeScope` and override `Configure(ContainerBuilder)`. **Auto Build** composes it in Awake.
-Manual `Build(parent, configure)` accepts an explicit owner. Parent links can also be serialized.
-Use an independently owned root GameObject for the application scope and `DontDestroyOnLoad` when it must persist
-across scenes. For additive loading, turn off Auto Build on the additive scene scope and pass the application
-scope after loading. Keep consumers inactive until Build succeeds if their Awake needs injected dependencies.
+Subclass `LifetimeScope` and override `Configure(ContainerBuilder)`. The inspector has four settings:
+
+- **Auto Build** composes the scope in Awake. LifetimeScope runs before default scripts, so objects in a loading
+  scene are injected before their own Awake.
+- **Parent** links a scope in the same scene.
+- **Parent Type** finds the parent among loaded scenes by its LifetimeScope type. Use it for additive scenes and a
+  persistent application scope. Exactly one active scope of that type must be loaded; otherwise Build fails with
+  a message that names the missing or duplicate scope. Parent takes precedence when both are set.
+- **Inject Hierarchy** (on by default) calls `[Inject]` methods on every MonoBehaviour under the scope's GameObject
+  during Build, after eager construction and before `IInitializable.Initialize`, stopping at nested scopes. A failed
+  injection closes the new scope and fails Build.
+
+**Project scope.** For services that live as long as the application, open **Window → RD → DI Project Settings** and
+assign a LifetimeScope prefab. It is created on first use, survives scene loads and becomes the parent of every
+LifetimeScope that has no Parent, Parent Type or explicit owner.
+
+Manual `Build(parent, configure)` accepts an explicit owner and overrides both parent settings. Use an independently
+owned root GameObject for the application scope and `DontDestroyOnLoad` when it must persist across scenes.
 
 `CreateChild(configure, scopeName)` and `CreateChildFromPrefab(prefab, parent, configure)` build a scope before
 activating the object. The Unity owner closes its graph in OnDestroy, including scene unload. Explicitly call
@@ -120,6 +138,7 @@ activating the object. The Unity owner closes its graph in OnDestroy, including 
 | `Inject(target, reinject: false)`                                                      | Invoke the target's explicitly annotated methods                                                                |
 | `InjectGameObject(root, reinject: false)`                                              | Inject MonoBehaviours in the hierarchy, including inactive objects, stopping at nested LifetimeScope boundaries |
 | `Instantiate(prefab, parent)`                                                          | Inject a GameObject or component prefab clone and return ownership to the caller                                |
+| `IObjectResolver` extensions                                                           | `Instantiate`, `Inject`, `InjectGameObject` and `CreateScope` on an injected resolver                           |
 | `RegisterEntryPoint<T>()`                                                              | Register a local eager Scoped participant that implements at least one lifecycle contract                       |
 
 Hierarchy searches run once at registration and include inactive objects. Zero or multiple matches produce errors.
@@ -137,9 +156,9 @@ Destroyed Unity objects are rejected on resolve, including cached instances.
 `IInitializable.Initialize` runs after eager construction. A failure aborts Build. `IStartable.Start` runs at
 Unity Start, or at manual Build if that phase has already passed. `ITickable.Tick`, `IFixedTickable.FixedTick` and
 `ILateTickable.LateTick` map to the matching Unity callbacks, once per entry point in registration order.
-Exceptions from Start and frame callbacks are reported through the bundled UnityLogger where enabled, and dispatch
+`IAsyncStartable.StartAsync(CancellationToken)` returns a Unity `Awaitable`, starts after `IStartable`, and its token
+is cancelled when the scope closes. Exceptions from Start, asynchronous start and frame callbacks are reported with `Debug.LogException`, and dispatch
 continues. Closing from Tick immediately stops dispatch for that scope. Pure C# Container runs Initialize only.
-Application orchestration can use Unity Awaitable for asynchronous startup and cancellation.
 
 ## Diagnostics, threading and AOT
 
@@ -151,12 +170,11 @@ the scope that provides it; click a dependency to jump to its provider. Search a
 and Auto refreshes it in Play Mode when the graph changes. The LifetimeScope inspector shows the build state and opens
 its scope in the window. Snapshots hold type names and Unity object references only, and containers are tracked weakly.
 
-Core instances use the bundled `OwnerThreadGuard`. Unity operations separately require the Unity main thread.
+Core instances belong to the thread that created them. Unity operations separately require the Unity main thread.
 A resolved thread-safe service can run on a background thread within its own lifetime. Keep containers and
 scope-bound resolvers on their owner thread.
 
-Reflection caches constructor and method metadata. Preserve reflected members through `[Preserve]` or `link.xml`
-when building with managed stripping. Explicit factories can use direct calls.
+Reflection caches constructor and method metadata. `[Inject]` derives from Unity's `PreserveAttribute`, so marked constructors and methods survive managed stripping. With IL2CPP, **Managed Stripping Level: Minimal** keeps your constructors as they are. Higher levels remove unmarked constructors, including implicit parameterless ones: mark them with `[Inject]` or preserve the types in `link.xml`. Explicit factories can use direct calls.
 
 <details>
 <summary>Migration from VContainer</summary>
@@ -165,7 +183,12 @@ when building with managed stripping. Explicit factories can use direct calls.
 |-------------------------------------------------------|---------------------------------------------------------------------------|
 | `Configure(IContainerBuilder)`                        | `Configure(ContainerBuilder)`                                             |
 | `CreateScope`, `CreateChild`, `CreateChildFromPrefab` | Corresponding Container and LifetimeScope operations                      |
-| Project LifetimeScope, parent enqueue                 | Explicit owner and `Build(parent)` during additive composition            |
+| Project LifetimeScope                                 | Project scope prefab in **DI Project Settings**                           |
+| Parent reference, parent enqueue                      | **Parent Type** on the scene scope, or `Build(parent)`                    |
+| `WithParameter`, `RegisterBuildCallback`              | The same names                                                            |
+| `autoInjectGameObjects`                               | **Inject Hierarchy** for everything under the scope                       |
+| `IObjectResolver.Instantiate`                         | The same calls on an injected `IObjectResolver`                           |
+| `IAsyncStartable`                                     | `IAsyncStartable` with Unity `Awaitable`                                  |
 | `Register`, `As*`, `RegisterInstance`                 | Managed registrations and explicit aliases and ownership                  |
 | Singleton, Scoped, Transient                          | Declaring-scope Singleton, requesting-scope Scoped, per-request Transient |
 | Multiple implementations                              | `IntoCollection()` or an explicit ancestor `Override()`                   |

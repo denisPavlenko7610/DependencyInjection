@@ -71,7 +71,9 @@ namespace RD.DependencyInjection.Editor
 			if (built)
 			{
 				_title.text = $"Built  ·  {snapshot.Name}";
-				_hint.text = scope.SerializedParent != null ? $"Child of '{scope.SerializedParent.name}'." : "Composed by this LifetimeScope.";
+				_hint.text = scope.SerializedParent != null ? $"Child of '{scope.SerializedParent.name}'."
+					: !string.IsNullOrWhiteSpace(scope.SerializedParentType) ? $"Child of a loaded '{scope.SerializedParentType.Split(',')[0]}'."
+					: "Composed by this LifetimeScope.";
 				_stats.Add(DiagnosticsFormat.Stat(snapshot.Registrations.Count.ToString(), "registrations"));
 				_stats.Add(DiagnosticsFormat.Stat(snapshot.CachedCount.ToString(), "cached"));
 				_stats.Add(DiagnosticsFormat.Stat(snapshot.OwnedResources.ToString(), "owned"));

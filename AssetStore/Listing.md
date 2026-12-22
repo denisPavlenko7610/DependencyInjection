@@ -5,7 +5,7 @@
 - **Publisher:** RD
 - **Price:** Free
 - **Category:** Tools / Utilities
-- **Version:** 1.0.1
+- **Version:** 1.0.2
 - **Minimum Unity:** 6000.0 (verified on 6000.0.85f2)
 - **Render pipeline:** independent
 - **Tags:** dependency injection, di, ioc, container, scope, lifetime, architecture
@@ -18,28 +18,33 @@ Scoped dependency injection for Unity 6 that catches wiring mistakes when a scop
 
 - Singleton, scoped and transient lifetimes with parent and child scopes for sessions, levels and players.
 - Constructor and method injection, keyed registrations, collections, open generics and factories with arguments.
-- Unity integration: `LifetimeScope` for scenes and prefabs, plain C# entry points (Initialize, Start, Tick, Dispose).
+- Unity integration: `LifetimeScope` for scenes and prefabs, automatic injection of the scope hierarchy, parents from
+  other scenes and an optional project-wide scope.
+- Plain C# entry points (Initialize, Start, async start, Tick, Dispose).
+- `IObjectResolver` injection for spawners, `WithParameter` values and build callbacks.
 - Fails fast: missing services, cycles, captive lifetimes and accidental shadowing are rejected at build time,
   with the full dependency path in every error.
 - Honest ownership: a scope disposes only what it created, children first, in reverse order.
 - Live editor tools: the DI Scopes window, a LifetimeScope inspector and the DI Portal welcome window.
 - Interactive showcase: quick start, feature comparison, live scope tree, diagnostics and a live benchmark.
-- Full C# source, no dependencies, IL2CPP ready (`link.xml` sample), 37 Edit Mode and 5 Play Mode tests.
+- Full C# source, no dependencies, IL2CPP ready (`link.xml` sample), 51 Edit Mode and 11 Play Mode tests.
 
 ## Technical details
 
-- Assemblies: `RD.DependencyInjection`, `RD.DependencyInjection.Editor`, `RD.DependencyInjection.Internal`.
+- Assemblies: `RD.DependencyInjection`, `RD.DependencyInjection.Editor`.
 - Demo scene: `Assets/RD/DependencyInjection/Demo/DependencyInjectionExample.unity` (UI Toolkit showcase).
 - Documentation: `Assets/RD/DependencyInjection/README.md`.
 - Dependencies: none beyond built-in modules.
 
-## Release notes (1.0.1)
+## Release notes (1.0.2)
 
-- New interactive showcase: why RD DI, quick start, feature comparison, live scope tree, diagnostics with fixes and a
-  live benchmark.
-- New Window → RD → DI Portal welcome window with quick links and a "Don't show this again" option.
-- Scope inspector: clearer layout, and a LifetimeScope inspector with an Open in DI Scopes button.
-- Faster resolves: cached Singleton and Scoped resolves are about 3.5 times faster.
+- Inject `IObjectResolver` to instantiate and inject prefabs or create child scopes.
+- LifetimeScope: Inject Hierarchy (on by default), Parent Type for scenes loaded separately, project scope prefab.
+- `WithParameter`, `RegisterBuildCallback` and `IAsyncStartable`.
+- Fixed: entry point exceptions were silently dropped in release players. `[Inject]` members survive code stripping.
+- Faster child scopes and fewer allocations.
+- Upgrading: components under a LifetimeScope are now injected automatically (turn off Inject Hierarchy to keep the old
+  behaviour), and the old `DependencyInjection/Foundation` folder should be deleted.
 
 ## Media (AssetStore/Media)
 

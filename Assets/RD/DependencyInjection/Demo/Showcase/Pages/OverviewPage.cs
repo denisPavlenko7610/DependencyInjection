@@ -10,7 +10,7 @@ namespace RD.DependencyInjection.Demo
 		{
 			("Build time", "where wiring mistakes are caught"),
 			("0", "third-party dependencies"),
-			("42", "automated Edit and Play Mode tests"),
+			("62", "automated Edit and Play Mode tests"),
 			("100%", "C# source included"),
 		};
 

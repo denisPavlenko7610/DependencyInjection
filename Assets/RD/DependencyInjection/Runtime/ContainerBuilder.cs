@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using RD.DependencyInjection.Internal;
 using Object = UnityEngine.Object;
 
 namespace RD.DependencyInjection
@@ -10,6 +9,10 @@ namespace RD.DependencyInjection
 		private readonly OwnerThreadGuard _thread = new();
 		private readonly List<RegistrationBuilder> _definitions = new();
 		private bool _built;
+		private readonly List<Action<IObjectResolver>> _buildCallbacks = new();
+
+		/// <summary>Runs after eager construction and before <see cref="IInitializable.Initialize"/>.</summary>
+		internal Action<Container> Composed { get; set; }
 
 		public RegistrationBuilder Register<T>(Lifetime lifetime) where T : class =>
 			Register(typeof(T), typeof(T), lifetime);
@@ -125,6 +128,16 @@ namespace RD.DependencyInjection
 			);
 		}
 
+		/// <summary>
+		/// Runs once the scope is composed: after NonLazy services and hierarchy injection, before
+		/// <see cref="IInitializable.Initialize"/>. An exception fails Build.
+		/// </summary>
+		public void RegisterBuildCallback(Action<IObjectResolver> callback)
+		{
+			EnsureMutable();
+			_buildCallbacks.Add(callback ?? throw new ArgumentNullException(nameof(callback)));
+		}
+
 		public Container Build(string name = null) => Build(null, name);
 
 		internal Container Build(Container parent, string name)
@@ -151,7 +164,23 @@ namespace RD.DependencyInjection
 				HierarchyRoot = null;
 			}
 
-			return Container.Build(parent, name, registrations, generated);
+			Action<Container> composed = Composed;
+			Composed = null;
+			if (_buildCallbacks.Count != 0)
+			{
+				Action<Container> injectHierarchy = composed;
+				Action<IObjectResolver>[] callbacks = _buildCallbacks.ToArray();
+				_buildCallbacks.Clear();
+				composed = scope =>
+				{
+					injectHierarchy?.Invoke(scope);
+					foreach (Action<IObjectResolver> callback in callbacks)
+					{
+						callback(scope);
+					}
+				};
+			}
+			return Container.Build(parent, name, registrations, generated, composed);
 		}
 
 		internal void EnsureMutable()

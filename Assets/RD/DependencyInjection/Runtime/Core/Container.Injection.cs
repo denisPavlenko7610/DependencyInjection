@@ -5,7 +5,9 @@ namespace RD.DependencyInjection
 {
 	public sealed partial class Container
 	{
-		public void Inject(object instance, bool reinject = false)
+		public void Inject(object instance, bool reinject = false) => Inject(instance, reinject, false);
+
+		internal void Inject(object instance, bool reinject, bool singleton)
 		{
 			EnsureAlive();
 			if (instance == null)
@@ -28,7 +30,7 @@ namespace RD.DependencyInjection
 			_tree.Operations++;
 			try
 			{
-				InjectMethods(instance, reinject);
+				InjectMethods(instance, reinject, singleton);
 			}
 			finally
 			{
@@ -36,9 +38,31 @@ namespace RD.DependencyInjection
 			}
 		}
 
-		private void InjectMethods(object instance, bool reinject)
+		private void InjectMethods(object instance, bool reinject, bool singleton)
 		{
 			Type type = instance.GetType();
+			Func<IObjectResolver, object, Action> generated = FindGeneratedInjection(type);
+			InjectionPlan plan = null;
+			if (generated == null)
+			{
+				if (!_tree.Plans.TryGetValue(type, out plan))
+				{
+					try
+					{
+						plan = new InjectionPlan(type);
+					}
+					catch (Exception exception)
+					{
+						throw new InvalidOperationException(
+							$"Injection failed in '{Name}' at '{type}'. Methods may have run: False.", exception);
+					}
+					_tree.Plans.Add(type, plan);
+				}
+				if (plan.Methods.Length == 0)
+				{
+					return;
+				}
+			}
 			InjectionState state = _tree.Injected.GetOrCreateValue(instance);
 			if (state.Running)
 			{
@@ -58,27 +82,21 @@ namespace RD.DependencyInjection
 			bool invoked = false;
 			try
 			{
-				Func<IObjectResolver, object, Action> generated = FindGeneratedInjection(type);
 				if (generated != null)
 				{
 					methodName = "generated methods";
-					Action invoke = generated(this, instance) ??
+					Action invoke = generated(ResolverFor(singleton), instance) ??
 						throw Failure("Generated injection binder returned null.");
 					invoked = true;
 					invoke();
 				}
 				else
 				{
-					if (!_tree.Plans.TryGetValue(type, out InjectionPlan plan))
-					{
-						plan = new InjectionPlan(type);
-						_tree.Plans.Add(type, plan);
-					}
 					object[][] arguments = new object[plan.Methods.Length][];
 					for (int index = 0; index < arguments.Length; index++)
 					{
 						methodName = plan.Methods[index].Method.Name;
-						arguments[index] = Arguments(plan.Methods[index].Parameters, false);
+						arguments[index] = Arguments(plan.Methods[index].Parameters, singleton);
 					}
 
 					for (int index = 0; index < arguments.Length; index++)

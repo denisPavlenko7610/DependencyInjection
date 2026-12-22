@@ -1,6 +1,6 @@
 {
   "displayName": "RD Dependency Injection",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "assetRoot": "Assets/RD/DependencyInjection",
   "outputPrefix": "RD.DependencyInjection",
   "unity": "6000.0.85f2",

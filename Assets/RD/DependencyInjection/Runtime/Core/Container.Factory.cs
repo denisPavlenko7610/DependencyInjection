@@ -11,7 +11,7 @@ namespace RD.DependencyInjection
 			CheckRequestScope();
 			FactoryResolver factory = (FactoryResolver)resolver;
 			bool singleton = factory.Singleton || _tree.Frames.Count != 0 && _tree.Frames[^1].Singleton;
-			(Container Scope, Registration Registration, bool Singleton) frame = (Scope: this, Registration: factory.Registration, Singleton: singleton);
+			Frame frame = new Frame(this, factory.Registration, singleton);
 			CheckCycle(_tree.Frames, frame);
 			_tree.Frames.Add(frame);
 			try
@@ -34,11 +34,12 @@ namespace RD.DependencyInjection
 			}
 		}
 
-		private sealed class FactoryResolver : IObjectResolver
+		internal sealed class FactoryResolver : IObjectResolver
 		{
 			private readonly Container _scope;
+			internal Container Scope => _scope;
 			internal bool Singleton { get; }
-			internal Registration Registration => _registration.TryGetTarget(out Registration registration)
+			internal Registration Registration => _registration != null && _registration.TryGetTarget(out Registration registration)
 				? registration : throw new ObjectDisposedException(_scope.Name);
 			private readonly WeakReference<Registration> _registration;
 
@@ -46,7 +47,7 @@ namespace RD.DependencyInjection
 			{
 				_scope = scope;
 				Singleton = singleton;
-				_registration = new WeakReference<Registration>(registration);
+				_registration = registration == null ? null : new WeakReference<Registration>(registration);
 			}
 
 			public T Resolve<T>(object key = null) => (T)Resolve(typeof(T), key);

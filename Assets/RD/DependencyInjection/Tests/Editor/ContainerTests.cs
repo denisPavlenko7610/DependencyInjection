@@ -249,6 +249,7 @@ namespace RD.DependencyInjection.Tests
 		}
 
 		[Test]
+#pragma warning disable CS0618 // Deprecated API stays covered until its removal in 2.0.
 		public void GeneratedInjectionRemainsAvailableToChildScopesAfterBuild()
 		{
 			ContainerBuilder builder = new ContainerBuilder();
@@ -267,6 +268,7 @@ namespace RD.DependencyInjection.Tests
 			Assert.That(target, Has.Count.EqualTo(1));
 			Assert.That(target[0], Is.SameAs(child.Resolve<Service>()));
 		}
+#pragma warning restore CS0618
 
 		[Test]
 		public void InvalidConfigurationIsRejectedAtBoundary()

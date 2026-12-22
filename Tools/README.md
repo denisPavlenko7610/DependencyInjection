@@ -3,7 +3,7 @@
 ## Link into a Unity project
 
 Close the target Unity Editor, then run this script from the package checkout. It links the shared `Runtime`,
-`Foundation` and `Editor` sources into `Assets/RD/DependencyInjection`, preserves their Unity metadata, and ignores
+and `Editor` sources into `Assets/RD/DependencyInjection`, preserves their Unity metadata, and ignores
 linked source contents in the consumer repository:
 
 ```powershell

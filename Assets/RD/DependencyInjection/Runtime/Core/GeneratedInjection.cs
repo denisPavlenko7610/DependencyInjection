@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace RD.DependencyInjection
 {
+	[Obsolete("Hand-written generated injection is deprecated and will be removed in 2.0. Use RegisterFactory or [Inject] methods.")]
 	[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
 	public sealed class GenerateDependencyInjectionAttribute : Attribute
 	{
@@ -14,6 +15,7 @@ namespace RD.DependencyInjection
 	{
 		private Dictionary<Type, Func<IObjectResolver, object, Action>> _generatedInjection = new Dictionary<Type, Func<IObjectResolver, object, Action>>();
 
+		[Obsolete("Hand-written generated injection is deprecated and will be removed in 2.0. Use RegisterFactory or [Inject] methods.")]
 		public RegistrationBuilder RegisterGenerated<T>(Func<IObjectResolver, T> create, Lifetime lifetime,
 			params Type[] dependencies) where T : class
 		{
@@ -39,6 +41,7 @@ namespace RD.DependencyInjection
 			return RegisterFactory(create, lifetime).WithGeneratedDependencies(parameters);
 		}
 
+		[Obsolete("Hand-written generated injection is deprecated and will be removed in 2.0. Use RegisterFactory or [Inject] methods.")]
 		public void UseGeneratedInjection<T>(Func<IObjectResolver, T, Action> bind) where T : class
 		{
 			EnsureMutable();
